@@ -19,7 +19,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from PIL import Image
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+import wx_image
 
 try:
     import pcbnew
@@ -91,6 +97,9 @@ def _tempfile(suffix):
 def _clean_rendered_png(png_path, alpha_threshold=25):
     """Crop transparent and faint shadow fringes from rendered PNG in-place."""
     try:
+        if Image is None:
+            wx_image.crop_png_in_place(png_path, alpha_threshold)
+            return
         img = Image.open(png_path)
         img.load()
         if img.mode in ('RGBA', 'LA'):

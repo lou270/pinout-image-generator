@@ -11,9 +11,15 @@ import random
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
-from PIL import Image
+
+try:
+    from PIL import Image
+except ImportError:
+    # KiCad's Linux Flatpak/AppImage Python has no Pillow: use wxPython instead.
+    Image = None
 
 import svg
+import wx_image
 from Pin import Pin
 
 SVG_NS = 'http://www.w3.org/2000/svg'
@@ -419,6 +425,10 @@ def _autocrop_transparent(image, alpha_threshold=25):
 
 def read_image(image_path):
     """Read an image (PNG, JPG, BMP) and return base64 data, dimensions (w, h), dpi, and mime type."""
+    if Image is None:
+        data, width, height, dpi = wx_image.read_image_as_png(image_path)
+        return base64.b64encode(data).decode('utf-8'), width, height, dpi, 'image/png'
+
     with open(image_path, 'rb') as img_file:
         image = Image.open(img_file)
         image.load()
@@ -578,6 +588,11 @@ def _decode_data_uri(uri):
 
 def svg_to_png(svg_path, png_path, dpi=300):
     """Rasterise an SVG to PNG, cleanly compositing embedded board images."""
+    if Image is None:
+        # Without Pillow the board image cannot be composited separately, so
+        # the rasteriser renders the SVG with its embedded image as-is.
+        return _rasterize(svg_path, png_path, dpi)
+
     tree = ET.parse(svg_path)
     root = tree.getroot()
 
